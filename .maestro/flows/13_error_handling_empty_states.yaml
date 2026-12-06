@@ -1,0 +1,60 @@
+appId: com.commandesure.app
+name: Validation errors are shown clearly, and nothing is created when they fire
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+# Order: submitting with no client info at all jumps back to the Client step with a clear error —
+# never silently creates a blank order.
+- tapOn: "Commandes"
+- tapOn: "Commande"
+- tapOn: "Paiement" # jump straight to the last step pill
+- tapOn: "Créer la commande"
+- assertVisible: "Informations client manquantes"
+- assertVisible: "Nom du client" # back on the Client step
+- tapOn: "Commandes"
+- assertVisible: "Aucune commande"
+
+# Order: client info present but zero products — a distinct, specific error, not a generic one.
+- tapOn: "Commande"
+- tapOn: "Nom du client"
+- inputText: "Client Test"
+- tapOn: "Téléphone"
+- inputText: "770000000"
+- tapOn: "Paiement"
+- tapOn: "Créer la commande"
+- assertVisible: "Produit manquant"
+- tapOn: "Commandes"
+- assertVisible: "Aucune commande"
+
+# Product: a blank cost must be rejected outright (issue 6 — a blank cost silently became 0
+# before this project cycle's fix; see FINANCIAL_RULES.md and CHANGELOG).
+- tapOn: "Gestion"
+- tapOn: "Catalogue produits"
+- tapOn: "Ajouter un produit"
+- tapOn: "Nom du produit"
+- inputText: "Produit sans coût"
+- tapOn:
+    text: "Prix de vente.*"
+- inputText: "5000"
+# Cost field deliberately left empty.
+- tapOn: "Ajouter le produit"
+- assertVisible:
+    text: "Coût de revient.*invalide"
+- tapOn: "Gestion"
+- tapOn: "Catalogue produits"
+- assertVisible: "Aucun produit"
+
+# Backup export: mismatched passwords are rejected in-app, before anything is ever shared out.
+- tapOn: "Gestion"
+- tapOn: "Sauvegarde & export"
+- tapOn:
+    text: "^Mot de passe$"
+- inputText: "motdepasse1"
+- tapOn: "Confirmer le mot de passe"
+- inputText: "motdepasse2"
+- tapOn: "Enregistrer une sauvegarde"
+- assertVisible: "Les mots de passe ne correspondent pas"

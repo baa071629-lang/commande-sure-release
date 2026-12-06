@@ -1,0 +1,47 @@
+appId: com.commandesure.app
+name: Customers — create, edit, archive
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+- tapOn: "Clients"
+- assertVisible: "Aucun client"
+- tapOn: "Client" # the "+ Client" header button
+- assertVisible: "Nom complet"
+
+# Create
+- tapOn: "Nom complet"
+- inputText: "Awa Diop"
+- tapOn: "Téléphone"
+- inputText: "771234567"
+- tapOn: "Ville"
+- inputText: "Dakar"
+- tapOn: "Quartier"
+- inputText: "Plateau"
+- tapOn: "Ajouter le client"
+- assertVisible: "Awa Diop"
+- assertVisible: "Modifier"
+
+# Edit — a correction to an existing field must actually persist.
+- tapOn: "Modifier"
+- tapOn: "Nom complet"
+- eraseText
+- inputText: "Awa Diop Sarr"
+- tapOn: "Enregistrer les modifications"
+- assertVisible: "Awa Diop Sarr"
+
+# Going back to the list shows the edited name (the "issue 10/OrderFormPage" equivalent bug for
+# customers — editing creating a silent duplicate — was fixed this project cycle; see CHANGELOG).
+- tapOn: "Clients"
+- assertVisible: "Awa Diop Sarr"
+
+# Archive (this app archives rather than hard-deletes once a customer could be referenced
+# elsewhere — see CustomerFormPage's "Archiver le client").
+- tapOn: "Awa Diop Sarr"
+- tapOn: "Modifier"
+- tapOn: "Archiver le client"
+- tapOn: "Archiver" # confirmation dialog — navigates back to the Clients list automatically
+- assertVisible: "Aucun client"

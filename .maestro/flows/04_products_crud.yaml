@@ -1,0 +1,44 @@
+appId: com.commandesure.app
+name: Products — create, edit, delete
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+- tapOn: "Gestion"
+- tapOn: "Catalogue produits"
+- assertVisible: "Aucun produit"
+- tapOn: "Ajouter un produit"
+- assertVisible: "Nom du produit"
+
+- tapOn: "Nom du produit"
+- inputText: "Robe wax"
+- tapOn:
+    text: "Coût de revient.*"
+- inputText: "4000"
+- tapOn:
+    text: "Prix de vente.*"
+- inputText: "10000"
+- tapOn: "Ajouter le produit"
+- assertVisible: "Robe wax"
+
+# Edit — price correction must persist and be reflected on the catalog list.
+- tapOn: "Robe wax"
+- tapOn:
+    text: "Prix de vente.*"
+- eraseText
+- inputText: "12000"
+- tapOn: "Enregistrer les modifications"
+- assertVisible: "Robe wax"
+# `Intl.NumberFormat('fr-FR')` groups thousands with a narrow no-break space (U+202F), not a plain
+# ASCII space — "." matches any single character here regardless of which Unicode space it is.
+- assertVisible:
+    text: "12.000"
+
+# Delete.
+- tapOn: "Robe wax"
+- tapOn: "Supprimer le produit"
+- tapOn: "Supprimer" # confirmation dialog
+- assertVisible: "Aucun produit"

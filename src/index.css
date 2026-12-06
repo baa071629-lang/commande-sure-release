@@ -1,0 +1,480 @@
+@import "tailwindcss";
+/* Variable weight axis only, no italic — this app never sets italic text. The browser only
+   downloads whichever Unicode-range subset (latin/latin-ext) the rendered text actually needs, so
+   bundling the full file costs nothing extra at runtime for a French-only app — see the design
+   system notes in DESIGN_SYSTEM.md. Self-hosted: zero external font requests, no layout shift from
+   a late web-font swap (font-display handled by Fontsource's own @font-face rules). */
+@import "@fontsource-variable/inter/wght.css";
+@custom-variant dark (&:is(.dark *));
+
+@theme {
+  /* Must match the family name Fontsource's own @font-face declares ('Inter Variable', with a
+     space) — not the package name. A mismatch here silently falls through to the system fallback
+     stack with no visible error, so the self-hosted font never actually renders despite being
+     downloaded. Verify with document.fonts.check(), not getComputedStyle().fontFamily (which only
+     echoes the declared stack, not which font actually resolved). */
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+
+  /* Motion tokens. Three named curves, each for a specific kind of motion (Emil Kowalski's
+     animation philosophy) — never mix them up:
+       --ease-out     entering/exiting elements (dialogs, dropdowns, toasts)
+       --ease-in-out  something moving/morphing while staying on screen (nav indicator, chevrons)
+       --ease-drawer  iOS-like curve for bottom sheets specifically
+     Plain `ease` (the CSS keyword) is used directly, unnamed, for hover/color transitions.
+     Durations follow the same source: press feedback ~150ms, dropdowns/popovers ~200ms,
+     modals/toasts ~220-300ms. UI stays under 300ms; dialogs/toasts are the documented exception. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-sm: 150ms;
+  --duration-md: 220ms;
+  --duration-lg: 300ms;
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+html, body, #root {
+  height: 100%;
+}
+
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: contain;
+  font-family: var(--font-sans);
+  font-feature-settings: "cv05", "cv11";
+  /* Every number in the app is a quantity, a date, or money — fixed-width digits keep columns of
+     amounts aligned and prevent totals from visually "jittering" as they change. Applied once here
+     rather than on every individual amount in the codebase. */
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Dialog/alert-dialog entrance+exit — driven by Radix's own `data-state`, so Presence keeps the
+   node mounted for the close animation automatically; no JS, no extra dependency. `scale` is
+   animated as its own CSS property (not `transform: scale()`) so it never collides with the
+   Tailwind `transform` utilities already positioning the content (translate for centering). */
+@keyframes dialog-overlay-show { from { opacity: 0 } to { opacity: 1 } }
+@keyframes dialog-overlay-hide { from { opacity: 1 } to { opacity: 0 } }
+@keyframes dialog-content-show { from { opacity: 0; scale: 0.96 } to { opacity: 1; scale: 1 } }
+@keyframes dialog-content-hide { from { opacity: 1; scale: 1 } to { opacity: 0; scale: 0.96 } }
+
+.dialog-overlay[data-state='open'] { animation: dialog-overlay-show var(--duration-md) var(--ease-out); }
+.dialog-overlay[data-state='closed'] { animation: dialog-overlay-hide var(--duration-sm) var(--ease-out); }
+.dialog-content[data-state='open'] { animation: dialog-content-show var(--duration-md) var(--ease-out); }
+.dialog-content[data-state='closed'] { animation: dialog-content-hide var(--duration-sm) var(--ease-out); }
+
+/* Toast — enters/exits the same edge it lives on (bottom), and tracks the swipe gesture 1:1 while
+   dragging (continuous feedback, not just at the end) per Radix's documented toast recipe. */
+@keyframes toast-show { from { opacity: 0; transform: translateY(100%) } to { opacity: 1; transform: translateY(0) } }
+@keyframes toast-hide { from { opacity: 1 } to { opacity: 0 } }
+@keyframes toast-swipe-out { from { transform: translateY(var(--radix-toast-swipe-end-y)); opacity: 1 } to { transform: translateY(100%); opacity: 0 } }
+
+.toast-root[data-state='open'] { animation: toast-show var(--duration-md) var(--ease-out); }
+.toast-root[data-state='closed'] { animation: toast-hide var(--duration-sm) var(--ease-out); }
+.toast-root[data-swipe='move'] { transform: translateY(var(--radix-toast-swipe-move-y)); transition: none; }
+.toast-root[data-swipe='cancel'] { transform: translateY(0); transition: transform var(--duration-sm) var(--ease-out); }
+.toast-root[data-swipe='end'] { animation: toast-swipe-out var(--duration-sm) var(--ease-out); }
+
+/* Bottom sheet — same Radix Dialog presence mechanism as `.dialog-content`, but slides up from the
+   edge it lives on (the iOS-like `--ease-drawer` curve is specifically for this). */
+@keyframes sheet-show { from { opacity: 0; transform: translateY(100%) } to { opacity: 1; transform: translateY(0) } }
+@keyframes sheet-hide { from { opacity: 1; transform: translateY(0) } to { opacity: 0; transform: translateY(100%) } }
+.sheet-content[data-state='open'] { animation: sheet-show var(--duration-lg) var(--ease-drawer); }
+.sheet-content[data-state='closed'] { animation: sheet-hide var(--duration-md) var(--ease-drawer); }
+
+/* Reusable entrance for a freshly-added row in a `.map()`-rendered list (a new payment, a new line
+   item) — a real DOM node appearing with no bridge is a jarring teleport. `@starting-style` gives
+   this for free on mount, no JS state, no library: the browser transitions from these values to
+   the element's normal style the instant it's inserted. */
+.list-enter {
+  transition: opacity var(--duration-md) var(--ease-out), transform var(--duration-md) var(--ease-out);
+  @starting-style {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Respect the user's OS-level motion preference app-wide, in one place, rather than gating every
+   individual transition/animation declaration throughout the codebase. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* SVG chart animations (presentation only — the numbers are rendered by React either way).
+ * `.chart-draw` uses the pathLength=1 trick so any line length animates identically. */
+.chart-draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+  animation: chart-draw 900ms var(--ease-out);
+}
+@keyframes chart-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.chart-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: chart-pop 400ms var(--ease-out);
+}
+@keyframes chart-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+.meter-fill {
+  transition: width 500ms var(--ease-out);
+}
+
+/* ===== DESIGN V2 hotfix 1 — cascade guard (presentation only, zero logic impact).
+ * The Perchance preview injects an UNLAYERED normalize stylesheet (`header{display:block}`),
+ * which beats Tailwind v4's layered `.flex` utility and stacks every PageHeader vertically.
+ * The production APK build is unaffected (its preflight lives in @layer base), but this guard
+ * is harmless there too: it only re-asserts the intended display value. */
+header.flex {
+  display: flex;
+}
+
+/* ============================================================
+   DESIGN V2 — premium + lisibilité + platform parity
+   100 % présentation : aucune règle ne touche aux calculs,
+   à la logique ni aux données. Chaque classe `cs-*` est un
+   hook visuel ajouté dans les composants (aucun comportement).
+   Thème clair par défaut, `.dark` sur <html> pour le sombre.
+   ============================================================ */
+
+/* ---------- A. Socle : alignement + encre de base ---------- */
+/* La plateforme impose body{text-align:center} (preview uniquement) ;
+   l'app est dessinée alignée à gauche (état APK). */
+#root {
+  text-align: left;
+  text-wrap-mode: wrap;
+}
+:root:not(.dark) #root {
+  color: #0f172a;
+}
+.dark #root {
+  color: #f1f5f9;
+}
+#root ::selection {
+  background: rgba(16, 185, 129, 0.25);
+}
+
+/* Focus clavier visible partout (sobre, premium). */
+#root :focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 2px;
+  border-radius: 8px;
+}
+
+/* ---------- B. Platform parity guards (non-cascadés) ----------
+ * Le normalize injecté par la plateforme (non-cascadé) bat les
+ * utilitaires Tailwind v4 (cascadés) sur : la couleur des
+ * button/input/select/textarea, la taille des h1. Ces gardes
+ * ré-appliquent EXACTEMENT les valeurs Tailwind, en clair comme
+ * en sombre. Production APK : mêmes valeurs, aucun effet visible. */
+/* Boutons : pastilles, toggles Réglages, étapes, clavier PIN, ghost... */
+:root:not(.dark) #root :is(button, input, select, textarea).text-white { color: #ffffff; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-slate-500 { color: #475569; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-slate-600 { color: #475569; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-slate-700 { color: #334155; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-slate-800 { color: #1e293b; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-slate-900 { color: #0f172a; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-emerald-600 { color: #059669; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-emerald-700 { color: #047857; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-emerald-800 { color: #065f46; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-red-600 { color: #dc2626; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-red-700 { color: #b91c1c; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-amber-700 { color: #b45309; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-amber-800 { color: #92400e; }
+:root:not(.dark) #root :is(button, input, select, textarea).text-blue-700 { color: #1d4ed8; }
+.dark #root :is(button, input, select, textarea).dark\:text-white { color: #ffffff; }
+.dark #root :is(button, input, select, textarea).dark\:text-slate-100 { color: #f1f5f9; }
+.dark #root :is(button, input, select, textarea).dark\:text-slate-200 { color: #e2e8f0; }
+.dark #root :is(button, input, select, textarea).dark\:text-slate-300 { color: #cbd5e1; }
+.dark #root :is(button, input, select, textarea).dark\:text-slate-400 { color: #94a3b8; }
+.dark #root :is(button, input, select, textarea).dark\:text-emerald-300 { color: #6ee7b7; }
+.dark #root :is(button, input, select, textarea).dark\:text-emerald-400 { color: #34d399; }
+.dark #root :is(button, input, select, textarea).dark\:text-red-300 { color: #fca5a5; }
+.dark #root :is(button, input, select, textarea).dark\:text-red-400 { color: #f87171; }
+.dark #root :is(button, input, select, textarea).dark\:text-amber-300 { color: #fcd34d; }
+.dark #root :is(button, input, select, textarea).dark\:text-amber-400 { color: #fbbf24; }
+/* Titres h1 : taille + marges (le normalize impose 2em + .67em). */
+#root h1.text-\[17px\] {
+  font-size: 19px;
+  line-height: 1.35;
+  margin: 0;
+}
+#root h1.text-xl {
+  font-size: 1.25rem;
+  line-height: 1.75rem;
+  margin: 0;
+}
+
+/* ---------- C. Contrastes mode clair renforcés ----------
+ * Les gris secondaires (#64748b et + clair) + petites tailles =
+ * illisibles en plein soleil / écrans d'entrée de gamme. */
+:root:not(.dark) #root .text-slate-500 { color: #475569; }
+:root:not(.dark) #root .text-slate-400 { color: #64748b; }
+:root:not(.dark) #root .placeholder\:text-slate-400::placeholder { color: #64748b; }
+:root:not(.dark) #root .cs-field-label { color: #334155; }
+:root:not(.dark) #root .cs-chart-x { color: #475569; }
+.dark #root .cs-chart-x { color: #94a3b8; }
+
+/* ---------- D. Relief premium : cartes ---------- */
+.cs-card {
+  border: 1px solid #e6ebf1;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 28px -14px rgba(15, 23, 42, 0.18);
+}
+.dark .cs-card {
+  border-color: rgba(148, 163, 184, 0.16);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 14px 34px -14px rgba(0, 0, 0, 0.6);
+}
+@media (hover: hover) {
+  a > .cs-card {
+    transition: transform var(--duration-sm) var(--ease-out), box-shadow var(--duration-sm) var(--ease-out);
+  }
+  a > .cs-card:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      0 2px 4px rgba(15, 23, 42, 0.06),
+      0 16px 34px -14px rgba(15, 23, 42, 0.24);
+  }
+  .dark a > .cs-card:hover {
+    box-shadow:
+      0 2px 4px rgba(0, 0, 0, 0.4),
+      0 18px 40px -14px rgba(0, 0, 0, 0.7);
+  }
+}
+
+/* ---------- D2. Boutons premium ---------- */
+.cs-btn { position: relative; }
+.cs-btn-primary {
+  background-image: linear-gradient(to bottom, #10b981, #059669);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 8px 18px -8px rgba(5, 150, 105, 0.65);
+}
+.cs-btn-primary:active {
+  background-image: linear-gradient(to bottom, #059669, #047857);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+.cs-btn-secondary {
+  border: 1px solid #dbe2ea;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+}
+.dark .cs-btn-secondary { border-color: rgba(148, 163, 184, 0.22); }
+.cs-btn-danger {
+  background-image: linear-gradient(to bottom, #ef4444, #dc2626);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    0 8px 18px -8px rgba(220, 38, 38, 0.6);
+}
+.cs-btn-ghost { border: 1px solid transparent; }
+@media (hover: hover) {
+  .cs-btn-ghost:hover { background-color: #f1f5f9; }
+  .dark .cs-btn-ghost:hover { background-color: rgba(30, 41, 59, 0.7); }
+}
+
+/* ---------- D3. Champs : définition + focus premium ---------- */
+.cs-field { border-color: #d7dee8; }
+.dark .cs-field { border-color: rgba(148, 163, 184, 0.25); }
+.cs-field::placeholder { color: #64748b; }
+.dark .cs-field::placeholder { color: #64748b; }
+
+/* ---------- D4. Header premium (fin, flouté, net) ---------- */
+.cs-pageheader {
+  box-shadow: 0 1px 0 rgba(15, 23, 42, 0.06), 0 8px 20px -12px rgba(15, 23, 42, 0.15);
+}
+.dark .cs-pageheader {
+  box-shadow: 0 1px 0 rgba(148, 163, 184, 0.12), 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+}
+.cs-header-action { display: flex; flex-shrink: 0; align-items: center; gap: 8px; }
+
+/* ---------- D5. Navigation basse premium ---------- */
+#root nav a[aria-current="page"] {
+  background-color: rgba(16, 185, 129, 0.12);
+  border-radius: 14px;
+}
+.dark #root nav a[aria-current="page"] {
+  background-color: rgba(16, 185, 129, 0.16);
+}
+
+/* ---------- D6. Hero dashboard premium ---------- */
+.cs-hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 18px 40px -16px rgba(4, 120, 87, 0.55);
+}
+.cs-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1.4px);
+  background-size: 18px 18px;
+  mask-image: linear-gradient(to bottom, black 0%, transparent 75%);
+}
+.cs-hero::after {
+  content: "";
+  position: absolute;
+  top: -70px;
+  right: -70px;
+  width: 220px;
+  height: 220px;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(251, 191, 36, 0.35) 0%, transparent 65%);
+}
+.cs-hero > * { position: relative; }
+:root:not(.dark) #root .cs-hero .cs-hint button.cs-hint-toggle { color: rgba(255, 255, 255, 0.88); }
+.dark #root .cs-hero .cs-hint button.cs-hint-toggle { color: rgba(255, 255, 255, 0.85); }
+.cs-hero .cs-hint p { color: rgba(255, 255, 255, 0.78); }
+
+/* ---------- D7. Raccourcis accueil ---------- */
+.cs-qa {
+  border: 1px solid #e6ebf1;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.05),
+    0 10px 24px -16px rgba(15, 23, 42, 0.22);
+}
+.dark .cs-qa { border-color: rgba(148, 163, 184, 0.16); }
+.cs-qa { padding: 10px 6px; }
+.cs-qa-label { font-size: 11px; }
+.cs-qa-label { color: #334155; }
+.dark .cs-qa-label { color: #cbd5e1; }
+
+/* ---------- D8. Pastilles / badges : lisibles + relief ---------- */
+#root .rounded-full.text-xs { letter-spacing: 0.01em; }
+
+/* ---------- E. Animations d'entrée (respectent reduced-motion global) ---------- */
+@keyframes cs-page-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#root main > div { animation: cs-page-in var(--duration-md) var(--ease-out); }
+@keyframes cs-row-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#root main div[class*="divide-y"] > * {
+  animation: cs-row-in var(--duration-md) var(--ease-out) backwards;
+}
+#root main div[class*="divide-y"] > *:nth-child(2) { animation-delay: 35ms; }
+#root main div[class*="divide-y"] > *:nth-child(3) { animation-delay: 70ms; }
+#root main div[class*="divide-y"] > *:nth-child(4) { animation-delay: 105ms; }
+#root main div[class*="divide-y"] > *:nth-child(n+5) { animation-delay: 140ms; }
+
+/* ---------- F. Gardes anti-chevauchement ---------- */
+#root .grid > * { min-width: 0; }
+#root img, #root svg, #root canvas, #root video { max-width: 100%; }
+#root main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+.cs-amount { white-space: nowrap; flex-shrink: 0; }
+.cs-steps button { min-width: 0; }
+@media (max-width: 360px) {
+  .cs-steps { gap: 4px; }
+  .cs-steps button { font-size: 11px; }
+}
+
+/* ---------- G. Charts : lisibilité premium ---------- */
+.cs-chart-x { font-size: 11px; }
+.cs-chart-tip { text-wrap: balance; }
+.cs-donut-legend { row-gap: 8px; }
+.cs-donut-legend li { min-width: 0; }
+
+/* ---------- I. Police d'affichage Sora (titres premium) ----------
+ * Woff2 variable auto-hébergé : aucune requête externe, offline OK. */
+@font-face {
+  font-family: "Sora";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("./assets/fonts/sora-latin-wght-normal.woff2") format("woff2");
+}
+#root main header h1,
+#root main h2 {
+  font-family: "Sora", "Inter Variable", -apple-system, "Segoe UI", Roboto, sans-serif;
+  letter-spacing: -0.015em;
+}
+.cs-hero > p:first-child {
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* ---------- J. Micro-labels premium (montants) ----------
+ * Un seul style pour toutes les étiquettes posées au-dessus d'un montant
+ * (Reçu, Remboursé, Dépenses générales, Solde…, Panier moyen, Argent reçu…).
+ * Petites capitales : nettes, lisibles, identiques dans tout l'app. */
+.cs-eyebrow {
+  font-family: "Sora", "Inter Variable", -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 1.35;
+}
+:root:not(.dark) #root .cs-eyebrow { color: #475569; }
+.dark #root .cs-eyebrow { color: #94a3b8; }
+
+/* ---------- H. Mode clair : fini le "blanc sur blanc" ----------
+ * Fond de page en dégradé froid + cartes blanches à bordures
+ * marquées : la hiérarchie fond > carte > champ redevient visible. */
+:root:not(.dark) #root main {
+  background:
+    radial-gradient(120% 220px at 50% -60px, rgba(16, 185, 129, 0.1), transparent 70%),
+    linear-gradient(to bottom, #e7edf4 0%, #eef1f6 160px, #f2f4f8 100%);
+}
+:root:not(.dark) .cs-card {
+  background-color: #ffffff;
+  border-color: #d8e0ea;
+  box-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.07),
+    0 14px 30px -14px rgba(15, 23, 42, 0.22);
+}
+:root:not(.dark) .cs-qa {
+  background-image: linear-gradient(to bottom, #ffffff, #f6f8fb);
+  border-color: #d8e0ea;
+}
+:root:not(.dark) .cs-qa span.bg-slate-100 {
+  background-image: linear-gradient(to bottom, #ffffff, #e9eef5);
+}
+:root:not(.dark) .cs-pageheader {
+  background-color: rgba(255, 255, 255, 0.92);
+  border-color: #d8e0ea;
+}
+:root:not(.dark) #root nav {
+  border-color: #d8e0ea;
+  box-shadow: 0 -10px 26px -14px rgba(15, 23, 42, 0.25);
+}
+:root:not(.dark) .cs-field {
+  border-color: #c3cedb;
+  background-color: #ffffff;
+  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+:root:not(.dark) .cs-disclosure {
+  border-color: #d8e0ea;
+}

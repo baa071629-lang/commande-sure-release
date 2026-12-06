@@ -1,0 +1,72 @@
+appId: com.commandesure.app
+name: Partial refund on a paid order — caps, history, and over-refund rejection
+tags:
+  - regression
+---
+# Deterministic refund scenario (fixed data: one 15 000 XOF order, one 15 000 payment).
+# Verifies the 7 required points WITHOUT changing any refund business rule — every cap and
+# rejection below is enforced by validateTransaction/addTransaction, the same domain rules the
+# Playwright suite (e2e/refunds.spec.ts) exercises on web.
+#
+# STATUS: NOT EXECUTED — no Maestro CLI / Android emulator is available in this environment
+# (see RELEASE_1.4.0_NOTES.md). Run via CI: `.github/workflows/android-e2e.yml`.
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+- runFlow: ../common/create_order.yaml # 1 × "Sac à main" at 15 000 (cost 6 000), no payment yet — lands on the order detail page
+
+# 1. Open an order with an existing received payment: record the full 15 000 first.
+- tapOn: "+ Ajouter"
+- tapOn:
+    text: "Montant.*"
+- inputText: "15000"
+- tapOn: "Enregistrer l'opération"
+- assertVisible:
+    text: "15.000 FCFA"
+
+# 2 + 3. Open the refund interface, perform a PARTIAL refund of 4 000.
+- tapOn: "Rembourser le client"
+- assertVisible: "Maximum remboursable"
+- assertVisible:
+    text: "15.000 FCFA"
+- tapOn:
+    text: "Montant à rembourser.*"
+- clearText # the field is prefilled with the full refundable amount — clear it before typing the partial one
+- inputText: "4000"
+- tapOn: "Confirmer le remboursement"
+
+# 4. Verify the refunded amount.
+- assertVisible: "Remboursement enregistré"
+
+# 5. Verify the remaining refundable amount: 15 000 − 4 000 is still collected.
+- assertVisible:
+    text: "11.000 FCFA"
+
+# 6. Verify the refund appears in transaction history.
+- assertVisible: "Remboursement partiel"
+- assertVisible:
+    text: "-4.000 FCFA"
+
+# The sheet itself shows the remaining cap and the previous-refunds list on reopen.
+- tapOn: "Rembourser le client"
+- assertVisible: "Maximum remboursable"
+- assertVisible:
+    text: "11.000 FCFA" # cap now reflects the 4 000 already refunded
+- assertVisible: "Remboursements précédents"
+- assertVisible:
+    text: "-4.000 FCFA"
+
+# 7. Exceeding the refundable amount is rejected: the sheet stays open, nothing is deducted.
+# (In-app signal is the "Remboursement impossible" toast; what this flow asserts is the
+# deterministic outcome — still open here, collected unchanged afterwards.)
+- tapOn:
+    text: "Montant à rembourser.*"
+- clearText
+- inputText: "999999"
+- tapOn: "Confirmer le remboursement"
+- assertVisible: "Confirmer le remboursement" # still open — rejected, not recorded
+- tapOn: "Annuler"
+- assertVisible:
+    text: "11.000 FCFA" # collected unchanged: the rejected 999 999 deducted nothing
+- assertVisible:
+    text: "-4.000 FCFA" # history still shows exactly the one genuine 4 000 refund

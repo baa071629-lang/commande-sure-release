@@ -1,0 +1,53 @@
+appId: com.commandesure.app
+name: Create an order through the full wizard (Client → Produits → Livraison → Paiement)
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+- tapOn: "Commandes"
+- assertVisible: "Aucune commande"
+- tapOn: "Commande" # the "+ Commande" header button
+- assertVisible: "Nom du client"
+
+# Step 1: Client
+- tapOn: "Nom du client"
+- inputText: "Moussa Fall"
+- tapOn: "Téléphone"
+- inputText: "781234567"
+- tapOn: "Suivant"
+
+# Step 2: Produits — a manual (not catalog) line item.
+- assertVisible: "Choisir dans le catalogue (optionnel)"
+- tapOn: "Nom du produit"
+- inputText: "Sac à main"
+- tapOn: "Prix vente"
+- inputText: "15000"
+- tapOn: "Coût de revient"
+- inputText: "6000"
+- tapOn: "Ajouter ce produit à la commande"
+- assertVisible: "1 × Sac à main"
+- tapOn: "Suivant"
+
+# Step 3: Livraison
+- assertVisible: "Statut de livraison"
+- tapOn: "Ville"
+- inputText: "Dakar"
+- tapOn: "Quartier"
+- inputText: "Medina"
+- tapOn: "Suivant"
+
+# Step 4: Paiement
+- assertVisible: "Méthode de paiement"
+- tapOn: "Créer la commande"
+
+# Lands on the order detail page — a real order was created, not just a silent no-op.
+- assertVisible: "Moussa Fall"
+- assertVisible: "Sac à main"
+
+# The order now shows up in the list — not duplicated, not missing.
+- tapOn: "Commandes"
+- assertVisible: "Moussa Fall"
+- assertNotVisible: "Aucune commande"

@@ -1,0 +1,28 @@
+appId: com.commandesure.app
+name: Statistics & dashboard reflect a real order's numbers (FINANCIAL_RULES.md reference)
+tags:
+  - regression
+---
+# Order: "Sac à main" × 1 at 15 000, cost 6 000, no delivery fee/packaging/other costs.
+# Per FINANCIAL_RULES.md: estimatedNetProfit = orderTotal − costOfGoods − orderCosts
+#                                            = 15 000 − 6 000 − 0 = 9 000.
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+- runFlow: ../common/create_order.yaml
+
+- tapOn: "Accueil"
+- assertVisible: "Tableau de bord"
+- assertVisible: "Ventes en cours"
+- assertVisible:
+    text: "15.000 FCFA" # revenueProjected — the order hasn't failed/been cancelled
+- assertVisible: "Profit net estimé"
+- assertVisible:
+    text: "9.000 FCFA" # estimatedNetProfit, per the formula above
+
+- tapOn: "Gestion"
+- tapOn: "Statistiques"
+- assertVisible: "Panier moyen"
+# The only order in the whole app — "Panier moyen" must equal its own total exactly.
+- assertVisible:
+    text: "15.000 FCFA"

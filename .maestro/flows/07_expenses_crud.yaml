@@ -1,0 +1,41 @@
+appId: com.commandesure.app
+name: Expenses — create, edit, delete
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+- tapOn: "Gestion"
+- tapOn: "Dépenses"
+- assertVisible: "Aucune dépense"
+- tapOn: "Dépense" # the "+ Dépense" header button
+- assertVisible:
+    text: "Montant.*"
+
+- tapOn:
+    text: "Montant.*"
+- inputText: "2500"
+- tapOn: "Description (optionnel)"
+- inputText: "Transport livraison"
+- tapOn: "Ajouter la dépense"
+- assertVisible: "Transport livraison"
+- assertVisible:
+    text: "2.500 FCFA"
+
+# Edit.
+- tapOn: "Transport livraison"
+- tapOn:
+    text: "Montant.*"
+- eraseText
+- inputText: "3000"
+- tapOn: "Enregistrer les modifications"
+- assertVisible:
+    text: "3.000 FCFA"
+
+# Delete.
+- tapOn: "Transport livraison"
+- tapOn: "Supprimer la dépense"
+- tapOn: "Supprimer" # confirmation dialog
+- assertVisible: "Aucune dépense"

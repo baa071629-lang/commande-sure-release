@@ -1,0 +1,31 @@
+appId: com.commandesure.app
+---
+# Shared first-run step, included by every top-level flow via `runFlow`. Every flow starts with
+# `launchApp: { clearState: true }`, so the app is ALWAYS in its genuine first-launch state here —
+# this is not a shortcut around onboarding, it IS the onboarding screen, tested for real.
+#
+# Sénégal (XOF, zero decimal digits) is used as the fixed test country for every flow so every
+# amount assertion across the whole suite stays predictable and comparable.
+- assertVisible: "Bienvenue sur Commande Sûre"
+- tapOn: "Rechercher un pays..."
+- inputText: "Sénégal"
+- tapOn: "Sénégal"
+
+# CORRECTION (trouvée en exécutant réellement l'app, pas en lisant le code) : la sélection du pays
+# est TOUJOURS suivie d'une création de code PIN obligatoire (`PinGate.tsx` → `PinSetup.tsx`), sans
+# aucun moyen de la sauter. Chaque flow doit donc la traverser, sinon il échoue immédiatement après
+# l'onboarding. Un code fixe "1234" est utilisé pour que tous les flows restent indépendants.
+- assertVisible: "Créez votre code PIN"
+- tapOn: "1"
+- tapOn: "2"
+- tapOn: "3"
+- tapOn: "4"
+- assertVisible: "Confirmez votre code PIN"
+- tapOn: "1"
+- tapOn: "2"
+- tapOn: "3"
+- tapOn: "4"
+
+# Lands on the dashboard (shown as "Tableau de bord" until a business name is set) — confirms
+# onboarding + création du PIN ont bien abouti, pas juste que les taps ont eu lieu.
+- assertVisible: "Tableau de bord"

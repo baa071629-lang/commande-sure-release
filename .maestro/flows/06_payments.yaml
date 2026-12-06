@@ -1,0 +1,36 @@
+appId: com.commandesure.app
+name: Record a payment on an order and verify the balance updates correctly
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+- runFlow: ../common/create_order.yaml # 1 × "Sac à main" at 15 000, cost 6 000 — total due 15 000
+
+- assertVisible: "Historique des paiements"
+- assertVisible: "Reste à payer"
+
+# Record a PARTIAL payment and confirm the outstanding balance decreases by exactly that amount —
+# never silently to zero, never double-counted.
+- tapOn: "+ Ajouter"
+- assertVisible: "Type d'opération"
+- tapOn:
+    text: "Montant.*"
+- inputText: "5000"
+- tapOn: "Enregistrer l'opération"
+# "Montant encaissé" must show exactly the 5 000 just collected — not 0, not the full 15 000.
+- assertVisible:
+    text: "5.000 FCFA"
+
+# Record a SECOND payment that fully settles the remaining balance.
+- tapOn: "+ Ajouter"
+- tapOn:
+    text: "Montant.*"
+- inputText: "10000"
+- tapOn: "Enregistrer l'opération"
+
+# Fully paid: "Reste à payer" must now read exactly "0 FCFA", not a stale non-zero balance.
+- assertVisible: "Reste à payer"
+- assertVisible:
+    text: "0 FCFA"

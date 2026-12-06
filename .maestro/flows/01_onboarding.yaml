@@ -1,0 +1,38 @@
+appId: com.commandesure.app
+name: First launch & onboarding
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Bienvenue sur Commande Sûre"
+- assertVisible: "Choisissez votre pays"
+# Country search actually filters the list.
+- tapOn: "Rechercher un pays..."
+- inputText: "Côte d'Ivoire"
+- assertVisible: "Côte d'Ivoire"
+- assertNotVisible: "Sénégal"
+- eraseText
+- inputText: "Sénégal"
+- assertVisible: "Sénégal"
+- tapOn: "Sénégal"
+
+# Confirmed by actually running the app: a PIN is mandatory, no skip available.
+- assertVisible: "Créez votre code PIN"
+- tapOn: "1"
+- tapOn: "2"
+- tapOn: "3"
+- tapOn: "4"
+- assertVisible: "Confirmez votre code PIN"
+- tapOn: "1"
+- tapOn: "2"
+- tapOn: "3"
+- tapOn: "4"
+
+# Country choice + PIN creation must have actually configured the app (dashboard loads, bottom nav
+# present) — not just dismissed the screens.
+- assertVisible: "Tableau de bord"
+- assertVisible: "Commandes"
+- assertVisible: "Clients"
+- assertVisible: "Livraisons"
+- assertVisible: "Gestion"

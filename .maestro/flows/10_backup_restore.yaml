@@ -1,0 +1,45 @@
+appId: com.commandesure.app
+name: Automatic local backup — create now, then restore, with real data surviving the round trip
+tags:
+  - regression
+---
+# NOTE on scope: the MANUAL JSON/CSV/PDF export and the "restore from a file" import both hand off
+# to Android's native share sheet / system file picker (outside this app's own UI, see
+# src/lib/fileExport.ts) — these are covered by 13_error_handling_empty_states.yaml only for their
+# in-app form validation (e.g. mismatched passwords), never for the OS dialog itself. See
+# .maestro/README.md "Known gaps — needs manual testing" for why, and what to check by hand.
+# The AUTOMATIC local backup below is fully in-app (reads/writes this app's own private storage
+# directly, no OS dialog involved) and is the one backup path this flow can reliably automate.
+
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+- runFlow: ../common/create_order.yaml
+
+- tapOn: "Gestion"
+- tapOn: "Sauvegarde & export"
+- assertVisible: "Sauvegarde automatique locale"
+- assertVisible: "Jamais" # no successful backup yet on a fresh install
+
+- tapOn: "Sauvegarder maintenant"
+- assertVisible: "Sauvegarde automatique créée"
+# "Jamais" is replaced by an actual date/time once a backup has succeeded.
+- assertNotVisible: "Jamais"
+
+# Simulate data loss, then restore — the order created above must come back exactly.
+- tapOn: "Commandes"
+- tapOn: "Moussa Fall"
+- tapOn: "Supprimer"
+- tapOn: "Supprimer" # confirmation dialog
+- assertVisible: "Aucune commande"
+
+- tapOn: "Gestion"
+- tapOn: "Sauvegarde & export"
+- tapOn: "Restaurer la dernière sauvegarde automatique"
+- assertVisible: "Restaurer la dernière sauvegarde automatique ?"
+- tapOn: "Restaurer"
+- assertVisible: "Sauvegarde automatique restaurée"
+
+- tapOn: "Commandes"
+- assertVisible: "Moussa Fall"
+- assertNotVisible: "Aucune commande"

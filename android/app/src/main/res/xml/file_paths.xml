@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only the app's own cache is shared (fileExport.ts writes exported files there).
+         The old external-path entry exposed the whole external storage root for no reason. -->
+    <cache-path name="my_cache_images" path="." />
+</paths>

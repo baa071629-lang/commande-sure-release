@@ -1,0 +1,36 @@
+appId: com.commandesure.app
+name: Data survives a real app restart (process killed, not just backgrounded)
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+- runFlow: ../common/create_order.yaml
+
+# Record a payment too, so the restart test covers more than just the order's own fields.
+- tapOn: "+ Ajouter"
+- tapOn:
+    text: "Montant.*"
+- inputText: "5000"
+- tapOn: "Enregistrer l'opération"
+- assertVisible:
+    text: "5.000 FCFA"
+
+# Kill the process entirely (not a background/foreground cycle) and relaunch WITHOUT clearing
+# state — IndexedDB is backed by the WebView's own persistent storage, which survives a process
+# kill; only `clearState: true` (an uninstall-equivalent) would wipe it.
+- stopApp
+- launchApp:
+    clearState: false
+
+# No onboarding screen this time — the country was already configured before the restart.
+- assertNotVisible: "Bienvenue sur Commande Sûre"
+- assertVisible: "Tableau de bord"
+
+- tapOn: "Commandes"
+- assertVisible: "Moussa Fall"
+- tapOn: "Moussa Fall"
+- assertVisible: "Sac à main"
+- assertVisible:
+    text: "5.000 FCFA" # the payment recorded before restart is still there

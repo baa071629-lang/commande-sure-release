@@ -1,0 +1,28 @@
+appId: com.commandesure.app
+name: The app is fully usable with no network at all (offline-first by design)
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+- setAirplaneMode: enabled
+
+# Full order creation while genuinely offline — everything here is local IndexedDB, no network
+# call is ever made by this app for any core feature (see ARCHITECTURE.md).
+- runFlow: ../common/create_order.yaml
+- assertVisible: "Moussa Fall"
+
+- tapOn: "Accueil"
+- assertVisible: "Tableau de bord"
+- tapOn: "Gestion"
+- tapOn: "Statistiques"
+- assertVisible: "Panier moyen"
+
+- tapOn: "Gestion"
+- tapOn: "Sauvegarde & export"
+- tapOn: "Sauvegarder maintenant"
+- assertVisible: "Sauvegarde automatique créée" # local backup also works with no network
+
+- setAirplaneMode: disabled

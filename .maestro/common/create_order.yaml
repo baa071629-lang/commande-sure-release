@@ -1,0 +1,26 @@
+appId: com.commandesure.app
+---
+# Shared precondition: creates one order — Moussa Fall, "Sac à main" × 1 at 15 000 (cost 6 000),
+# no delivery fee, no initial payment — then lands on its detail page. Used by flows whose actual
+# subject is something OTHER than order creation itself (payments, statistics...); the creation
+# wizard's own correctness is tested directly by 05_orders_create.yaml.
+- tapOn: "Commandes"
+- tapOn: "Commande"
+- tapOn: "Nom du client"
+- inputText: "Moussa Fall"
+- tapOn: "Téléphone"
+- inputText: "781234567"
+- tapOn: "Suivant"
+- tapOn: "Nom du produit"
+- inputText: "Sac à main"
+- tapOn: "Prix vente"
+- inputText: "15000"
+- tapOn: "Coût de revient"
+- inputText: "6000"
+- tapOn: "Ajouter ce produit à la commande"
+- tapOn: "Suivant"
+- tapOn: "Ville"
+- inputText: "Dakar"
+- tapOn: "Suivant"
+- tapOn: "Créer la commande"
+- assertVisible: "Moussa Fall"

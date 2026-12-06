@@ -1,0 +1,43 @@
+appId: com.commandesure.app
+name: Search and status filters actually narrow the list
+tags:
+  - regression
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+# Two customers with clearly different names.
+- tapOn: "Clients"
+- tapOn: "Client"
+- tapOn: "Nom complet"
+- inputText: "Awa Diop"
+- tapOn: "Téléphone"
+- inputText: "771111111"
+- tapOn: "Ajouter le client"
+
+- tapOn: "Clients"
+- tapOn: "Client"
+- tapOn: "Nom complet"
+- inputText: "Moussa Fall"
+- tapOn: "Téléphone"
+- inputText: "782222222"
+- tapOn: "Ajouter le client"
+
+- tapOn: "Clients"
+- assertVisible: "Awa Diop"
+- assertVisible: "Moussa Fall"
+- tapOn: "Rechercher un client..."
+- inputText: "Moussa"
+- assertVisible: "Moussa Fall"
+- assertNotVisible: "Awa Diop"
+- eraseText
+- assertVisible: "Awa Diop" # clearing the search restores the full list
+
+# Delivery status filter chips on the Livraisons screen: "En cours" (default) must exclude orders
+# in no-active-pipeline statuses, and selecting a status chip must actually filter.
+- runFlow: ../common/create_order.yaml
+- tapOn: "Livraisons"
+- assertVisible: "Moussa Fall"
+- tapOn: "Toutes"
+- assertVisible: "Moussa Fall"

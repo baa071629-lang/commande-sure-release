@@ -1,0 +1,47 @@
+appId: com.commandesure.app
+name: Navigation between all main screens
+tags:
+  - smoke
+---
+- launchApp:
+    clearState: true
+- runFlow: ../common/onboard.yaml
+
+# Bottom navigation: Accueil / Commandes / Livraisons / Clients / Gestion.
+- tapOn: "Commandes"
+- assertVisible: "Aucune commande"
+- tapOn: "Livraisons"
+- assertVisible: "Aucune livraison"
+- tapOn: "Clients"
+- assertVisible: "Aucun client"
+- tapOn: "Gestion"
+- assertVisible: "Catalogue produits"
+- assertVisible: "Dépenses"
+- assertVisible: "Statistiques"
+- assertVisible: "Réglages"
+- assertVisible: "Sauvegarde & export"
+
+# Each "Gestion" sub-screen actually opens and can be left again (back navigation works both ways).
+- tapOn: "Catalogue produits"
+- assertVisible: "Aucun produit"
+- back
+- assertVisible: "Catalogue produits" # back on the Gestion menu
+
+- tapOn: "Dépenses"
+- assertVisible: "Aucune dépense"
+- back
+
+- tapOn: "Statistiques"
+- assertVisible: "Panier moyen"
+- back
+
+- tapOn: "Réglages"
+- assertVisible: "Nom de l'activité"
+- back
+
+- tapOn: "Sauvegarde & export"
+- assertVisible: "Sauvegarde automatique locale"
+- back
+
+- tapOn: "Accueil"
+- assertVisible: "Tableau de bord"
